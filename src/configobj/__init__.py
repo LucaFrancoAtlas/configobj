@@ -536,6 +536,25 @@ class Section(dict):
         if not isinstance(key, str):
             raise ValueError('The key "%s" is not a string.' % key)
         
+        # check the value first, so that a rejected one doesn't leave its key behind
+        if isinstance(value, dict) and not isinstance(value, Section) and not unrepr:
+            # create the new depth level
+            value = Section(
+                self,
+                self.depth + 1,
+                self.main,
+                indict=value,
+                name=key)
+        elif not isinstance(value, Section) and not self.main.stringify:
+            if isinstance(value, str):
+                pass
+            elif isinstance(value, (list, tuple)):
+                for entry in value:
+                    if not isinstance(entry, str):
+                        raise TypeError('Value is not a string "%s".' % entry)
+            else:
+                raise TypeError('Value is not a string "%s".' % value)
+
         # add the comment
         if key not in self.comments:
             self.comments[key] = []
@@ -544,38 +563,12 @@ class Section(dict):
         if key in self.defaults:
             self.defaults.remove(key)
         #
-        if isinstance(value, Section):
-            if key not in self:
+        if key not in self:
+            if isinstance(value, Section):
                 self.sections.append(key)
-            dict.__setitem__(self, key, value)
-        elif isinstance(value, dict) and not unrepr:
-            # First create the new depth level,
-            # then create the section
-            if key not in self:
-                self.sections.append(key)
-            new_depth = self.depth + 1
-            dict.__setitem__(
-                self,
-                key,
-                Section(
-                    self,
-                    new_depth,
-                    self.main,
-                    indict=value,
-                    name=key))
-        else:
-            if key not in self:
+            else:
                 self.scalars.append(key)
-            if not self.main.stringify:
-                if isinstance(value, str):
-                    pass
-                elif isinstance(value, (list, tuple)):
-                    for entry in value:
-                        if not isinstance(entry, str):
-                            raise TypeError('Value is not a string "%s".' % entry)
-                else:
-                    raise TypeError('Value is not a string "%s".' % value)
-            dict.__setitem__(self, key, value)
+        dict.__setitem__(self, key, value)
 
         was_section = key in self.sections
         is_section = isinstance(dict.__getitem__(self, key), Section)

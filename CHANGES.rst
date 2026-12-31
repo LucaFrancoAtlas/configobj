@@ -11,6 +11,8 @@ Unreleased
 * reject ``NaN`` against a declared ``float`` bound; every comparison against
   ``NaN`` is False, so it previously satisfied neither the ``min`` nor the
   ``max`` check and was accepted as valid
+* a value rejected with ``stringify=False``, or a nested dict with a non-string
+  key, no longer leaves its key behind, which made ``write()`` raise ``KeyError``
 
 Release 5.0.9
 """""""""""""

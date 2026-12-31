@@ -856,6 +856,47 @@ class TestSectionBehavior:
             }
 
 
+class TestRejectedValue:
+    @pytest.mark.parametrize('change', [
+        pytest.param(lambda c: c.__setitem__('n', 5), id='scalar'),
+        pytest.param(lambda c: c.__setitem__('n', ['b', 5]), id='list'),
+        pytest.param(lambda c: c.__setitem__('n', {'b': 5}), id='nested dict'),
+        pytest.param(lambda c: c['s'].__setitem__('n', 5), id='subsection'),
+        pytest.param(lambda c: c.setdefault('n', 5), id='setdefault'),
+        pytest.param(lambda c: c.merge({'n': 5}), id='merge'),
+        pytest.param(lambda c: c.update({'n': 5}), id='update'),
+    ])
+    def test_key_is_not_registered(self, change):
+        lines = ['a = 1', '[s]', 'x = 1']
+        c = ConfigObj(lines, stringify=False)
+        with pytest.raises(TypeError):
+            change(c)
+        assert c.scalars == ['a']
+        assert c.sections == ['s']
+        assert c.write() == lines
+
+    def test_bad_key_in_nested_dict(self):
+        c = ConfigObj(['a = 1'])
+        with pytest.raises(ValueError):
+            c['s'] = {5: 'x'}
+        assert c.write() == ['a = 1']
+
+    def test_accepted_nested_dict_becomes_a_section(self):
+        c = ConfigObj(['a = 1'])
+        c['s'] = {'x': '1'}
+        assert c['s'].name == 's'
+        assert c['s'].parent is c
+        assert c['s'].depth == 1
+
+    def test_default_stays_a_default(self):
+        c = ConfigObj(['a = 1'], configspec=['d = string(default=x)'], stringify=False)
+        c.validate(Validator())
+        with pytest.raises(TypeError):
+            c['d'] = 5
+        assert c.defaults == ['d']
+        assert c.write() == ['a = 1']
+
+
 def test_reset_a_configobj():
 
     something = object()
