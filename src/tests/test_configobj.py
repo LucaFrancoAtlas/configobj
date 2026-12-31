@@ -856,6 +856,47 @@ class TestSectionBehavior:
             }
 
 
+class TestRejectedEntries:
+    lines = ['a = 1', '[s]', 'x = 1']
+
+    @pytest.mark.parametrize('change', [
+        lambda c: c.__setitem__('n', 5),
+        lambda c: c.__setitem__('n', ['b', 5]),
+        lambda c: c.__setitem__('n', {'b': 5}),
+        lambda c: c['s'].__setitem__('n', 5),
+        lambda c: c.setdefault('n', 5),
+        lambda c: c.merge({'n': 5}),
+        lambda c: c.update({'a': '2', 'b': '3', 'n': 5}),
+        lambda c: c.update({'a': {'y': '1'}, 's': '2', 'n': 5}),
+        lambda c: c['s'].update({'b': '2', 'n': 5}),
+    ])
+    def test_config_is_unchanged(self, change):
+        c = ConfigObj(self.lines, stringify=False)
+        with pytest.raises(TypeError):
+            change(c)
+        assert c.scalars == ['a']
+        assert c.sections == ['s']
+        assert c.write() == self.lines
+
+    def test_update_keeps_defaults_and_comments(self):
+        c = ConfigObj(['# note', 'a = 1'], configspec=['a = string', 'd = string(default=x)'])
+        c.validate(Validator())
+        with pytest.raises(ValueError):
+            c.update({'d': 'y', 'b': '2', 5: 'x'})
+        assert c.defaults == ['d']
+        assert c['d'] == 'x'
+        assert c.write() == ['# note', 'a = 1']
+
+    def test_update_uses_overridden_setitem(self):
+        class IntKeys(ConfigObj):
+            def __setitem__(self, key, value, unrepr=False):
+                super().__setitem__(str(key), value, unrepr)
+
+        c = IntKeys(['a = 1'])
+        c.update({8080: 'x'})
+        assert c.write() == ['a = 1', '8080 = x']
+
+
 def test_reset_a_configobj():
 
     something = object()

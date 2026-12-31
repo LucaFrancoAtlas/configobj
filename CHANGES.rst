@@ -11,6 +11,8 @@ Unreleased
 * reject ``NaN`` against a declared ``float`` bound; every comparison against
   ``NaN`` is False, so it previously satisfied neither the ``min`` nor the
   ``max`` check and was accepted as valid
+* a rejected value no longer leaves its key behind, which made ``write()`` raise
+  ``KeyError``, and ``update()`` applies either all entries or none
 
 Release 5.0.9
 """""""""""""
